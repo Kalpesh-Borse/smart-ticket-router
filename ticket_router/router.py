@@ -36,7 +36,7 @@ def _get_client():
 def route_ticket(text: str) -> RoutedTicket:
     """Classify one support ticket. Always returns a valid RoutedTicket."""
     # 1. Input guard — handle "no real content" before spending a model call.
-    if not _has_real_content(text):
+    if not has_real_content(text):
         logger.info("input_guard: ticket has no readable content -> fallback")
         return _fallback("The ticket has no readable content, so it needs human review at Low priority.")
 
@@ -60,8 +60,12 @@ def route_ticket(text: str) -> RoutedTicket:
     )
 
 
-def _has_real_content(text: str) -> bool:
-    """True only if the ticket has enough letters/digits to be worth classifying."""
+def has_real_content(text: str) -> bool:
+    """True only if the ticket has enough letters/digits to be worth classifying.
+
+    Public so the interfaces (web form, CLI) can reject clearly-invalid input
+    up front — using the exact same rule the router uses internally.
+    """
     if not text or not text.strip():
         return False
     stripped = text.strip()

@@ -11,7 +11,7 @@ import time
 
 import streamlit as st
 
-from ticket_router import config, route_ticket
+from ticket_router import config, has_real_content, route_ticket
 from ticket_router.samples import SAMPLE_TICKETS
 
 st.set_page_config(page_title="Smart Ticket Router (Memsy)", page_icon="🎫", layout="centered")
@@ -23,6 +23,11 @@ def _render_result(result, elapsed: float) -> None:
     """Show the decision as a readable card plus the raw JSON."""
     data = result.to_output_dict()
     color = _PRIORITY_COLOR.get(data["priority"], "#888")
+
+    # When the router couldn't classify confidently, flag it clearly rather than
+    # presenting it like a normal routed ticket.
+    if data["category"] == "Other / Needs Review":
+        st.warning("⚠️ Couldn't classify this confidently — flagged for human review (it may be unclear or invalid).")
 
     st.markdown(f"### {data['category']}")
     st.markdown(
@@ -59,8 +64,11 @@ if choice != "— none —":
 ticket_text = st.text_area("Paste a support ticket", value=prefill, height=160, placeholder="e.g. Ingestion is returning 502s and our app is down…")
 
 if st.button("Route ticket", type="primary"):
-    if not ticket_text.strip():
-        st.error("Please enter a ticket first.")
+    if not has_real_content(ticket_text):
+        st.warning(
+            "⚠️ This doesn't look like a valid ticket. Please enter a real support "
+            "message with a bit more detail."
+        )
     else:
         with st.spinner("Routing…"):
             started = time.perf_counter()

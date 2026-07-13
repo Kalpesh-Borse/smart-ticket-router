@@ -216,11 +216,29 @@ The full, consolidated design now lives in **`docs/design.md`**.
 - **Why:** keeps priorities defensible (M4S6) by tying them to real functional
   impact. Demonstrates the "verify then tune" loop (good for M4D).
 
+## D-017 · Invalid input vs. unclassifiable ticket (handled at the interface)
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Distinction:** *Invalid input* (empty, whitespace, punctuation/emoji only,
+  too short) is **not a ticket** → reject it. A *real but ambiguous* ticket →
+  "Other / Needs Review" → Triage.
+- **Decision:** The JSON API (`route_ticket`) always returns the 4-field contract
+  (invalid → safe fallback) for programmatic callers. The **interfaces** add the
+  split: `app.py` and `cli.py` reject clearly-invalid input up front (a
+  clarification message, no routing, no API call — aligns with M4S4's "clarification
+  request"); and the web app flags any "Other / Needs Review" result as "needs
+  human review / may be invalid."
+- **Why here and not a 5th field / new category:** the output must stay exactly 4
+  fields, and reliably detecting gibberish *words* in code is unsafe (would reject
+  real error codes / product names). So deterministic junk is rejected at the UI,
+  and word-gibberish is caught by the model → Other / Needs Review, shown with a
+  warning. Shared rule: `router.has_real_content()`.
+
 ---
 
 ## Open decisions
 
-- None. Remaining work is re-verifying the two tuned tickets, pushing to a public
-  GitHub repo, and preparing plain-English answers for the mentor (M4A/M4D).
+- None. Remaining work is pushing to a public GitHub repo and rehearsing the
+  mentor Q&A (M4A/M4D).
 
 _New decisions are appended as `D-00N`. Superseded decisions are marked, not deleted._

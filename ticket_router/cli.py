@@ -10,7 +10,7 @@ other tools (M4C3: a CLI fits a developer audience).
 import json
 import sys
 
-from .router import route_ticket
+from .router import has_real_content, route_ticket
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,6 +19,13 @@ def main(argv: list[str] | None = None) -> int:
         print('Usage: python -m ticket_router.cli "<ticket text>"', file=sys.stderr)
         return 1
     text = " ".join(argv)
+
+    # Reject clearly-invalid input (empty / too short / punctuation only) instead
+    # of routing it — a ticket needs real content to be classified.
+    if not has_real_content(text):
+        print("Invalid ticket: please provide a real support message with more detail.", file=sys.stderr)
+        return 2
+
     result = route_ticket(text)
     print(json.dumps(result.to_output_dict(), indent=2, ensure_ascii=False))
     return 0

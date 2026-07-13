@@ -7,10 +7,32 @@ contract — deterministically and for free.
 
 import pytest
 
-from ticket_router import route_ticket
+from ticket_router import cli, has_real_content, route_ticket
 from ticket_router import router as router_module
 from ticket_router.schema import ModelDecision
 from ticket_router.taxonomy import Category, Priority, Team, derive_team
+
+
+# --- shared input-validity check (used by the web form and CLI) ---
+
+@pytest.mark.parametrize("bad", ["", "   ", "\n\t", "!!!", "🙂🙂", "..", "a"])
+def test_has_real_content_rejects_junk(bad):
+    assert has_real_content(bad) is False
+
+
+@pytest.mark.parametrize("good", ["SDK import fails", "broken today", "ihefoiwhcwc test"])
+def test_has_real_content_accepts_real_text(good):
+    assert has_real_content(good) is True
+
+
+# --- CLI rejects invalid input up front (no routing) ---
+
+def test_cli_rejects_invalid_input():
+    assert cli.main(["!!!"]) == 2      # invalid -> exit code 2, not routed
+
+
+def test_cli_usage_when_no_args():
+    assert cli.main([]) == 1
 
 
 # --- team derivation (pure logic) ---

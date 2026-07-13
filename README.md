@@ -145,6 +145,8 @@ over 20 tickets.
 
 ## Documentation
 
-- [`docs/design.md`](docs/design.md) — the full design spec.
-- [`docs/decisions.md`](docs/decisions.md) — every decision and why (D-001…D-013).
+- [`docs/engineering-design-document.md`](docs/engineering-design-document.md) — the full engineering story: every decision, alternative, trade-off, risk, and mentor Q&A.
+- [`docs/design.md`](docs/design.md) — the short, current design spec.
+- [`docs/decisions.md`](docs/decisions.md) — the decision log (D-001…D-017).
+- [`docs/mentor-qa.md`](docs/mentor-qa.md) — quick mentor Q&A cheat-sheet.
 - [`docs/knowledge-base/memsy-research.md`](docs/knowledge-base/memsy-research.md) — the Memsy research used as reference.
