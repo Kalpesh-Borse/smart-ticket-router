@@ -1,14 +1,21 @@
-# Project State & Resume Guide — Smart Ticket Router (HRMS)
+# Project State & Resume Guide — Smart Ticket Router (Memsy)
 
 > **Purpose:** the single source of truth for this project. If we start a fresh
 > session (usage-limit reset, new conversation, different machine), read this
 > file first and we continue exactly where we left off — nothing lost.
 >
 > **How to resume next session:** open a new chat in this project and say:
-> _"Read `docs/PROJECT_STATE.md` and `docs/decisions.md`, then continue as my
-> Staff AI Engineer mentor from where we left off."_
+> _"Read `docs/PROJECT_STATE.md`, `docs/decisions.md`, and
+> `docs/knowledge-base/memsy-research.md`, then continue as my Staff AI Engineer
+> mentor from where we left off."_
 >
 > _Last updated: 2026-07-13._
+>
+> **🔄 DOMAIN CHANGED (2026-07-13):** the domain is now **Memsy** (see D-007 in
+> `docs/decisions.md`) and the knowledge base is
+> `docs/knowledge-base/memsy-research.md`. Parts B–D below still describe the
+> earlier **HRMS** framing — kept for history and being redesigned for Memsy.
+> The verbatim assignment brief in Part B is domain-independent and still valid.
 
 ---
 
