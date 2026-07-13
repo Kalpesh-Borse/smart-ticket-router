@@ -79,14 +79,111 @@ Each entry: **date · decision · context · rationale · status.**
 
 ---
 
+## D-008 · Router category set = 8 problem-type categories + a safety net
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Decision:** Categorize by **problem type**, not feature area. Final set:
+  1. Integration & SDK · 2. Memory Extraction · 3. Retrieval & Search Quality ·
+  4. Performance & Availability · 5. Security & Privacy · 6. Billing & Account ·
+  7. Documentation · 8. Feature Request · plus **Other / Needs Review** (catch-all).
+- **Context:** Consolidated from the doc's 13 categories (which mix feature areas
+  and problem types). Only the worst overlaps were merged (retrieval+search,
+  security+privacy); write-vs-read (extraction vs retrieval) kept distinct.
+- **Rationale:** Fewer, cleaner, problem-type buckets improve consistency
+  (M4B1) while staying recognizable to an expert mentor.
+- **Deferred:** merge levers — (A) extraction+retrieval → "Memory Quality";
+  (B) docs+feature request → "Docs & Product Feedback". Pull only if the model
+  confuses those categories in testing.
+- **Provenance (2026-07-13):** the research doc's support-taxonomy section (13
+  categories, P1–P4 SLAs, team buckets, 100 sample tickets) is **AI-generated**,
+  not official Memsy documentation — treat it as inference, not fact. Our 8
+  categories are therefore **our own engineering design**, grounded in Memsy's
+  genuinely documented feature areas (SDK/API/auth, extraction, semantic search,
+  security/privacy/tenancy, billing/usage). Memsy publishes no official support
+  taxonomy, so designing one is a defensible "beyond the brief" decision (M4D5).
+
+## D-009 · Output contract = exactly 4 fields, nothing else
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Decision:** The returned JSON contains **only** `category`, `priority`,
+  `assigned_team`, `reasoning`. No extra fields, ever. (Overrides the earlier
+  Part-D proposal that included `confidence`/`needs_human_review`/etc.)
+- **Rationale:** Mission requirement. Reliability signals (confidence, review
+  flags) live in **internal logs/telemetry**, never in the response.
+
+## D-010 · Priority model = Option B (impact-first), 3 levels
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Decision:** Three levels, defined by **business impact only** (never tone):
+  - **High** = the product is *down* or *data is at risk*.
+  - **Medium** = *degraded or broken, but still working*.
+  - **Low** = *no real functional impact* (questions, docs, requests).
+- **4→3 mapping (from the AI-generated draft):** P1→High, P2→Medium, P3→Medium, P4→Low.
+- **How it's applied:** category **baseline** priority, then two content overrides —
+  bump **up to High** on outage/security-exposure signals; set **to Low** for
+  no-impact questions/requests. Reasoning must cite the deciding signal.
+- **Rationale:** keeps "High" meaningful and easy to defend (M4S6), simple enough
+  to stay consistent (M4B1), and easy to explain in one sentence (M4A). A touch of
+  "content-aware" (Option C) can be layered later if time allows.
+
+## D-011 · Category baseline priorities + override rules
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Baselines:** Security & Privacy = **High**; Integration & SDK / Memory
+  Extraction / Retrieval & Search Quality / Performance & Availability =
+  **Medium**; Billing & Account / Documentation / Feature Request / Other =
+  **Low**.
+- **Override UP to High:** outage / product unusable / many-or-all users affected
+  / any security-or-data exposure (leak, PII, cross-tenant, exposed credentials).
+- **Override DOWN to Low:** pure question / how-to / docs / feature request with
+  no functional impact.
+- **Reasoning must cite the deciding signal** (e.g., "cross-tenant exposure → High").
+
+## D-012 · Assigned teams (5) + mapping + tie-breaks
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Teams:** Developer Support · Memory & Data Engineering · Core Infrastructure ·
+  Billing & Accounts · Triage / Escalation.
+- **Mapping:** Integration & SDK / Documentation / Feature Request → Developer
+  Support · Memory Extraction / Retrieval & Search Quality → Memory & Data
+  Engineering · Security & Privacy → Core Infrastructure · Billing & Account →
+  Billing & Accounts · Other / Needs Review → Triage / Escalation ·
+  **Performance & Availability → severity-based** (outage/High → Core
+  Infrastructure; degraded/Medium → Memory & Data Engineering).
+- **Tie-breaks (ordered):** (1) problem type beats feature area (data-at-risk →
+  Security & Privacy → Core Infrastructure); (2) severity re-routes availability;
+  (3) if two categories genuinely fit → higher-severity owner; (4) still unclear
+  → Triage / Escalation.
+- **Feature Request → Developer Support** (no separate Product team).
+
+## D-013 · Output JSON schema + team derived in code (Option 2)
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Schema:** object, `additionalProperties: false`, all 4 fields required.
+  - `category` — enum of 9 values (the 8 categories + "Other / Needs Review").
+  - `priority` — enum `["High","Medium","Low"]`.
+  - `assigned_team` — enum of the 5 teams.
+  - `reasoning` — string, one sentence, `minLength 10` / `maxLength 200`, justifies
+    category **and** priority by naming the deciding signal, never mentions tone.
+- **Option 2 (chosen):** the LLM returns **only** `category`, `priority`,
+  `reasoning`. The app **derives `assigned_team` in code** from the category
+  (+ priority for Performance & Availability) using the D-012 mapping. The final
+  response still contains all 4 fields.
+- **Rationale:** the team is a deterministic consequence of category — no
+  judgment — so computing it makes it impossible to get wrong (reliability +
+  strong M4A2 talking point).
+- **Reliability:** enums + strict Structured Outputs + `additionalProperties:false`
+  make invalid values / extra fields impossible on the happy path; code-side
+  validation is the second layer (defense in depth).
+
+---
+
+The full, consolidated design now lives in **`docs/design.md`**.
+
 ## Open decisions (being finalized this session)
 
-- **Router category granularity** — output the 13 fine categories, the 4 coarse
-  team/priority buckets, or both?
-- **Priority logic** — pure category→priority mapping (per the doc) vs. a hybrid
-  where ticket content can raise/lower the baseline; reasoning must justify.
-- **Output JSON schema** — required fields + reliability metadata.
-- **Prompt strategy** — system prompt, few-shot, determinism.
+- **Prompt strategy** — system prompt, few-shot examples, determinism settings.
 - **Interface** — leaning Streamlit web form.
+- **Sample tickets** — curate ~20 (+ edge cases) grounded in Memsy's real features.
 
 _New decisions are appended as `D-00N`. Superseded decisions are marked, not deleted._

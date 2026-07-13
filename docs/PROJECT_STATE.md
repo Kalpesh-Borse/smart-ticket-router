@@ -14,8 +14,10 @@
 > **🔄 DOMAIN CHANGED (2026-07-13):** the domain is now **Memsy** (see D-007 in
 > `docs/decisions.md`) and the knowledge base is
 > `docs/knowledge-base/memsy-research.md`. Parts B–D below still describe the
-> earlier **HRMS** framing — kept for history and being redesigned for Memsy.
-> The verbatim assignment brief in Part B is domain-independent and still valid.
+> earlier **HRMS** framing — kept for history. The verbatim assignment brief in
+> Part B is domain-independent and still valid. **The finalized Memsy router
+> design now lives in `docs/design.md`** (categories, priority, teams, schema,
+> reliability), backed by decisions D-007…D-013 in `docs/decisions.md`.
 
 ---
 
