@@ -180,10 +180,47 @@ Each entry: **date · decision · context · rationale · status.**
 
 The full, consolidated design now lives in **`docs/design.md`**.
 
-## Open decisions (being finalized this session)
+## D-014 · Priority is impact-first (supersedes the "baseline" framing in D-010/D-011)
 
-- **Prompt strategy** — system prompt, few-shot examples, determinism settings.
-- **Interface** — leaning Streamlit web form.
-- **Sample tickets** — curate ~20 (+ edge cases) grounded in Memsy's real features.
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Decision:** Judge priority DIRECTLY from the business impact described — do not
+  "start from the category's baseline and override." The High/Medium/Low
+  definitions are unchanged; only the baseline step was removed.
+- **Why:** the baseline step caused awkward reasoning (Feature Request → Low →
+  upgrade to High for a leak) and could mis-rate a *security question* (no data at
+  risk) that a "Security = High" baseline would over-rate.
+- **Also added to the prompt:** messy/mixed-ticket rules — multiple issues →
+  classify by the single highest-impact issue (one category) at the highest
+  applicable priority; conflicting info → strongest objective signal; ignore
+  logs/formatting noise unless it signals the issue; too little info → Other /
+  Needs Review at Low. Reasoning tightened to one sentence (~15-30 words).
+- **Note:** `taxonomy.BASELINE_PRIORITY` is now informational only.
+
+## D-015 · Prompt finalized and implemented
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Decision:** Owner-approved system prompt + 5 behaviour-teaching few-shot
+  examples written into `ticket_router/prompts.py`.
+
+---
+
+## D-016 · Priority tuning after the first live run
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Context:** The first live run over the 20 samples was strong (18/20 as
+  expected). Two were slightly over-rated: a docs issue came out Medium, and a
+  usage-limit issue came out High.
+- **Decision:** Added two impact clarifications to the prompt — Documentation is
+  **Low** unless the product itself is broken; a usage/billing limit is **Medium**
+  at most unless the service is fully halted.
+- **Why:** keeps priorities defensible (M4S6) by tying them to real functional
+  impact. Demonstrates the "verify then tune" loop (good for M4D).
+
+---
+
+## Open decisions
+
+- None. Remaining work is re-verifying the two tuned tickets, pushing to a public
+  GitHub repo, and preparing plain-English answers for the mentor (M4A/M4D).
 
 _New decisions are appended as `D-00N`. Superseded decisions are marked, not deleted._

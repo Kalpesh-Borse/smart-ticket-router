@@ -46,9 +46,9 @@ class Team(str, Enum):
     TRIAGE = "Triage / Escalation"
 
 
-# The "usual" priority for each category, before content-based overrides.
-# This is documentation of our rule (the model applies it via the prompt); the
-# code does not force priority from this table.
+# Informational only: a rough "usual" level per category, kept for reference.
+# NOT used to decide priority — the model judges priority directly from business
+# impact (impact-first; see the prompt and decision D-014).
 BASELINE_PRIORITY = {
     Category.SECURITY_PRIVACY: Priority.HIGH,
     Category.INTEGRATION_SDK: Priority.MEDIUM,

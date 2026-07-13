@@ -73,15 +73,18 @@ Priority depends on **business impact only — never tone, caps, or rude words.*
 - **Medium** = *degraded or broken, but still working*.
 - **Low** = *no real functional impact* (questions, docs, requests).
 
-**Rule = baseline + two overrides:**
+**Rule — judge impact directly (impact-first, no category baseline; see D-014):**
 
-1. **Baseline by category:** Security & Privacy → High; Integration & SDK /
-   Memory Extraction / Retrieval & Search Quality / Performance & Availability →
-   Medium; Billing & Account / Documentation / Feature Request / Other → Low.
-2. **Override UP to High** if: outage / product unusable / many-or-all users
-   affected / any security-or-data exposure.
-3. **Override DOWN to Low** if: pure question / how-to / docs / feature request
-   with no functional impact.
+Decide the level from the impact described in the ticket, not from the category's
+typical level:
+- **High** — outage, product unusable, many/all users affected, or any security/data exposure.
+- **Medium** — degraded or partly broken, but still working (one user, or a workaround exists).
+- **Low** — no functional impact (questions, how-to, docs, feature requests).
+
+**Messy or mixed tickets:** classify by the single issue with the highest business
+impact (one category only) at the highest applicable priority; when two categories
+fit, choose the best-supported one; ignore logs/formatting noise unless it signals
+the issue; if there is too little information, use Other / Needs Review at Low.
 
 ## 5. Assigned team (derived in code)
 
@@ -100,8 +103,8 @@ re-routes availability; (3) if two categories fit → higher-severity owner;
 
 ## 6. The `reasoning` field
 
-One concise sentence that **justifies category and priority by naming the
-deciding signal**, and **never mentions tone**.
+One concise sentence (about 15-30 words) that **justifies category and priority
+by naming the deciding signal**, and **never mentions tone**.
 - ✅ "Cross-tenant data exposure means data is at risk → Security & Privacy, High."
 - ❌ "The customer is angry so this is High." / rambling multi-sentence text.
 

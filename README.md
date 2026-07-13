@@ -1,93 +1,150 @@
-# Smart Ticket Router (HRMS)
+# Smart Ticket Router (Memsy)
 
-An AI service that reads a support ticket for an **HR Management Software**
-product and returns a structured decision — **category, priority, assigned team,
-and a one-line reason** — as reliable JSON.
+An AI service that reads a support ticket for **Memsy** (a hosted memory
+infrastructure product for AI apps) and routes it — returning **valid JSON** with
+exactly four fields: `category`, `priority`, `assigned_team`, and a one-line
+`reasoning`.
 
-> **Status:** early build (2-day sprint). Design is being finalized; sections
-> marked _in progress_ will be filled as the code lands.
+```json
+{
+  "category": "Security & Privacy",
+  "priority": "High",
+  "assigned_team": "Core Infrastructure",
+  "reasoning": "Cross-tenant data is exposed to the wrong customer, a data-protection breach, so Security & Privacy at High."
+}
+```
 
 ---
 
-## Problem Statement
+## What it does
 
-HR support teams receive a high volume of tickets — payroll problems, access
-issues, benefits questions, bugs, and more. Reading and manually routing each one
-to the right team is slow and inconsistent, and the urgent ones (like "salaries
-weren't paid") can get lost in the queue.
+Support teams get flooded with tickets. This router reads any ticket and decides,
+in about a second, **what kind of problem it is, how urgent it is, and which team
+owns it** — with a short reason you can audit. The output is structured JSON, so
+it can plug straight into an automated support workflow.
 
-This project builds a **Smart Ticket Router**: paste in any support message and
-it returns, as JSON, which **category** it belongs to, how urgent it is
-(**priority**), which **team** should handle it, and a short **reason** for the
-decision — in seconds, consistently.
+- **9 categories** (problem-type based): Integration & SDK · Memory Extraction ·
+  Retrieval & Search Quality · Performance & Availability · Security & Privacy ·
+  Billing & Account · Documentation · Feature Request · Other / Needs Review.
+- **3 priorities** (business impact only, never tone): High / Medium / Low.
+- **5 teams**: Developer Support · Memory & Data Engineering · Core Infrastructure
+  · Billing & Accounts · Triage / Escalation.
 
-## Objectives
+Full design and the reasoning behind every choice: [`docs/design.md`](docs/design.md)
+and [`docs/decisions.md`](docs/decisions.md).
 
-- Design prompts that **consistently** return valid, schema-correct JSON.
-- **Enforce a JSON schema** on the model's output.
-- **Handle unreliable AI output** gracefully (malformed JSON, missing fields, API
-  failures) without crashing.
-- Handle realistic **edge cases** (angry tone, very short/vague messages,
-  ambiguous tickets, empty input, other languages, and more).
-- Provide a **simple interface** to test it (web form).
-- Package the logic as a **reusable service/function**.
+## How it works (reliability first)
 
-## Deliverables
+The output format is guaranteed by **OpenAI Structured Outputs** with a strict
+JSON schema (enums for category/priority, no extra fields, nothing missing). The
+prompt focuses on the *decisions*, not the format. The full pipeline:
 
-1. A prompt that consistently generates valid structured JSON.
-2. Graceful handling of edge cases.
-3. A simple interface (web form) to test the router.
-4. A **before/after** comparison: manual routing time vs. AI routing time.
-5. A demo over **20 sample tickets**.
+```
+input guard → length cap → LLM (strict schema, temp 0 + seed)
+            → validate + retry once → derive team in code → 4-field JSON
+```
 
-## Evaluation Criteria
+Anything unexpected — empty input, a bad API key, a network error — returns a safe
+"Needs Review" fallback instead of crashing.
 
-The mentor scores the demo across six areas (weights approximate):
+## Setup
 
-| Area | Weight | Focus |
-|---|---|---|
-| Mission-Specific | 30% | Valid JSON every time, all fields present, edge cases |
-| AI Concept & Understanding | 21% | Explaining the AI concepts in plain English |
-| Integration Quality | 18% | Consistency, graceful failure, no secrets |
-| Problem-Solution Fit | 14% | Solves a real problem; a non-technical user can operate it |
-| Learning Demonstrated | 11% | Honest reflection; steady progress |
-| Code/Built Quality | 7% | Readable code, working README, no secrets |
+**Prerequisites:** Python 3.10+ and an OpenAI API key.
 
-A mapping from each rubric item to how this project satisfies it lives in
-[`docs/`](docs/) _(in progress)_.
+```bash
+# 1. clone, then from the project root:
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 
-## Proposed Architecture
+# 2. add your API key
+cp .env.example .env
+# open .env and set OPENAI_API_KEY=sk-...
+```
 
-_In progress._ High level: **UI (web form) → Router service → OpenAI (Structured
-Outputs) → Validation & repair → JSON result.** Diagram and component breakdown
-to follow.
-
-## Tech Stack
-
-- **Python** (chosen for OpenAI SDK support and readability; follows PEP 8).
-- **OpenAI API** with **Structured Outputs** for schema-guaranteed JSON and a
-  fixed `seed` + `temperature=0` for consistent output.
-- **Pydantic** for schema validation.
-- **Streamlit** for a simple, non-technical-friendly web form.
-- **python-dotenv** — the API key lives in `.env`, never in code.
-
-## Setup Instructions
-
-_In progress — will include prerequisites, install steps, `.env` configuration,
-and how to run the web form._
+That's it. Your key lives in `.env`, which is git-ignored — it never gets committed.
 
 ## Usage
 
-_In progress._
+**Web form (recommended for the demo):**
+```bash
+streamlit run app.py
+```
+Paste a ticket, click **Route ticket**, and see the result plus the raw JSON.
+The sidebar loads sample tickets; the expander runs all 20 with a before/after
+time comparison.
+
+**Command line:**
+```bash
+python -m ticket_router.cli "Ingestion is returning 502s and our app is down"
+```
+
+**Use it in your own code:**
+```python
+from ticket_router import route_ticket
+
+result = route_ticket("How do I set a custom base_url in the Python SDK?")
+print(result.to_output_dict())
+```
+
+**Run all 20 samples + before/after timing:**
+```bash
+python scripts/run_samples.py
+```
 
 ## Testing
 
-_In progress._
+```bash
+pytest
+```
+The tests mock the LLM call, so they run **without an API key** and verify the
+input guard, team derivation, retry, graceful fallback, the 4-field contract, and
+the reasoning length cap.
+
+## Project structure
+
+```
+ticket_router/
+  taxonomy.py   # categories, priorities, teams, and the category→team rule
+  schema.py     # the LLM output model + the 4-field output contract
+  prompts.py    # system prompt + few-shot examples
+  config.py     # env-based config (.env), temperature 0 + seed
+  router.py     # the service: guard → LLM → validate → derive team → assemble
+  cli.py        # command-line interface
+  samples.py    # 20 sample tickets (incl. edge cases)
+app.py          # Streamlit web form
+scripts/run_samples.py   # batch run + before/after timing
+tests/          # tests that run without an API key
+docs/           # design spec, decision log, and knowledge base
+```
+
+## Edge cases handled
+
+Empty / whitespace / punctuation-only / emoji-only (handled before any API call),
+very short or vague ("broken"), ambiguous tickets (reasoning explains the choice),
+angry tone (judged by impact, not emotion), prompt injection (ticket text is data,
+never instructions), pasted stack traces/logs, non-English, and very long tickets
+(capped before sending).
+
+## Before / after
+
+Routing a ticket by hand (reading, deciding category/priority/team) takes a human
+roughly ~45 seconds. The router does it in about a second — see
+`scripts/run_samples.py` or the batch demo in the web app for a live comparison
+over 20 tickets.
+
+## Limitations & future work (honest notes)
+
+- `temperature=0` + a fixed `seed` make output *near*-deterministic, not 100%
+  identical every time.
+- No ticket history, so duplicate detection is out of scope.
+- The category/priority/team taxonomy is our own design (Memsy publishes no
+  official support taxonomy) — grounded in Memsy's documented feature areas.
+- Future: the router could use Memsy itself to *remember* how similar tickets were
+  routed before, improving consistency over time.
 
 ## Documentation
 
-- [`docs/decisions.md`](docs/decisions.md) — decision log (why each choice was made).
-
----
-
-_Last updated: 2026-07-13._
+- [`docs/design.md`](docs/design.md) — the full design spec.
+- [`docs/decisions.md`](docs/decisions.md) — every decision and why (D-001…D-013).
+- [`docs/knowledge-base/memsy-research.md`](docs/knowledge-base/memsy-research.md) — the Memsy research used as reference.

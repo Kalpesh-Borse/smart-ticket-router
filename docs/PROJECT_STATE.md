@@ -331,29 +331,42 @@ Handling principle: never crash; if unclear, return valid JSON with low
 
 ## Part G — Current status
 
-- [x] Working agreement set; domain, model, timeline, git decided.
-- [x] Committed: README, `docs/decisions.md`, `.gitignore` (`808ce7c`).
-- [x] Committed: this resume doc (`d2172dd`, being expanded).
-- [ ] Design package (Part D) **approved by owner**.
-- [ ] Implementation — starts only on the trigger phrase.
+Design fully locked (D-007…D-013, consolidated in `docs/design.md`).
+Implementation is **built and committed**; only a live model run with the user's
+key remains.
+
+- [x] Full design: domain (Memsy), categories, priority, teams, schema, reliability.
+- [x] Core service — `ticket_router/` (taxonomy, schema, prompts, config, router).
+- [x] Interfaces — Streamlit `app.py`, `ticket_router/cli.py`, `scripts/run_samples.py`.
+- [x] 20 sample tickets (`ticket_router/samples.py`) incl. angry/short/ambiguous/injection.
+- [x] Tests — `tests/test_router.py` (13 passing, no key needed).
+- [x] README with setup + usage + demo; `.env.example`.
+- [ ] **Live verification** — run with a real `OPENAI_API_KEY` (guard + fallback
+      paths already verified without a key).
+- [ ] Prepare plain-English answers to predicted mentor questions.
+- [ ] Push to a public GitHub repo (submission requirement).
+
+## How to run (quick)
+
+```
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # add OPENAI_API_KEY
+streamlit run app.py      # or: python -m ticket_router.cli "..."   |   pytest
+```
 
 ---
 
 ## Part H — Open questions
 
-1. **Approve or tweak the design package** in Part D (categories / priority /
-   teams / schema / prompt / stack)?
-2. **Agree to converge-and-build mode** for the 2 days?
-3. (Confirmed) honest commits, no backdating.
+- None blocking. Next: live-test with the key, then push to public GitHub.
 
 ---
 
-## Part I — Next steps (once approved)
+## Part I — Next steps
 
-1. Owner says **"Architecture finalized. Start implementation."**
-2. Build the **router service** first: prompt + Structured Outputs + Pydantic +
-   layered failure handling (highest-scoring piece — M4S + M4B).
-3. **Streamlit UI** → **20 sample tickets** + edge-case set → **before/after
-   timing** → **README** setup/demo → **tests**.
-4. Prepare **plain-English answers** to predicted mentor questions (Topic 12).
-5. Commit after each meaningful step; keep this doc updated.
+1. Add `OPENAI_API_KEY` to `.env` and run `python scripts/run_samples.py` to
+   confirm live output + capture before/after timing evidence (M4S7).
+2. Do the "run twice" consistency check (M4B1) and the "bad key" check (M4B3).
+3. Prepare plain-English answers to predicted mentor questions (Topic 12).
+4. Create a **public GitHub repo** and push; confirm README works cold (M4E2).

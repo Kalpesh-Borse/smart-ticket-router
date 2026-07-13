@@ -7,6 +7,7 @@ This is the evidence for deliverable #4 (manual vs AI routing time) and a quick
 way to eyeball all 20 results for the demo (deliverable #5).
 """
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -28,8 +29,10 @@ def main() -> None:
         result = route_ticket(t["text"])
         elapsed = time.perf_counter() - started
         total_ai += elapsed
-        print(f"[{t['id']}] {elapsed:5.2f}s  {result.category.value} | {result.priority.value} | {result.assigned_team.value}")
-        print(f"        reason: {result.reasoning}")
+        # Print the ACTUAL JSON the router returns, so it's visibly parseable JSON.
+        print(f"[{t['id']}]  ({elapsed:.2f}s)")
+        print(json.dumps(result.to_output_dict(), ensure_ascii=False, indent=2))
+        print()
 
     n = len(SAMPLE_TICKETS)
     manual_total = n * MANUAL_SECONDS_PER_TICKET
