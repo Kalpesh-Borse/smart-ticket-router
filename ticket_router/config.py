@@ -24,8 +24,9 @@ TEMPERATURE = 0.0
 SEED = 42
 
 # Input guards (handled before the model is called).
-MIN_TICKET_CHARS = 3      # below this = treat as "no real content"
-MAX_TICKET_CHARS = 6000   # cap very long tickets before sending (cost + limits)
+MIN_TICKET_CHARS = 3               # below this = treat as "no real content"
+MAX_TICKET_TOKENS = 8000           # tickets over this many tokens are rejected (not trimmed)
+MAX_TICKET_CHARS_FALLBACK = 32000  # used only if the tokenizer can't load (~4 chars/token)
 
 # How many times to try the model before falling back.
 MAX_ATTEMPTS = 2

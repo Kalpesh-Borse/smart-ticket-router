@@ -11,7 +11,7 @@ import time
 
 import streamlit as st
 
-from ticket_router import config, has_real_content, route_ticket
+from ticket_router import config, has_real_content, route_ticket, within_size_limit
 from ticket_router.samples import SAMPLE_TICKETS
 
 st.set_page_config(page_title="Smart Ticket Router (Memsy)", page_icon="🎫", layout="centered")
@@ -68,6 +68,11 @@ if st.button("Route ticket", type="primary"):
         st.warning(
             "⚠️ This doesn't look like a valid ticket. Please enter a real support "
             "message with a bit more detail."
+        )
+    elif not within_size_limit(ticket_text):
+        st.warning(
+            f"⚠️ This ticket is too long (over {config.MAX_TICKET_TOKENS} tokens). "
+            "Please shorten it and try again."
         )
     else:
         with st.spinner("Routing…"):

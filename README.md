@@ -40,7 +40,7 @@ JSON schema (enums for category/priority, no extra fields, nothing missing). The
 prompt focuses on the *decisions*, not the format. The full pipeline:
 
 ```
-input guard → length cap → LLM (strict schema, temp 0 + seed)
+input guard → size check (reject >8k tokens) → LLM (strict schema, temp 0 + seed)
             → validate + retry once → derive team in code → 4-field JSON
 ```
 

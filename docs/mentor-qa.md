@@ -29,8 +29,9 @@ the rubric (M4A = 21%, M4D = 11%). Keep answers short and honest.
 
 **Q (M4A3): "Walk me through what happens from submit to answer."**
 > You paste a ticket and hit Route. First my code checks if it's empty or junk — if
-> so it returns "Needs Review" without even calling the AI. Otherwise it trims very
-> long text, then sends the ticket plus my instructions and examples to the model,
+> so it returns "Needs Review" without even calling the AI. It also rejects tickets
+> over 8,000 tokens (too long — please shorten). Otherwise it sends the ticket plus
+> my instructions and examples to the model,
 > which returns category, priority, and a reason as strict JSON. My code validates
 > it, looks up the team from the category, and shows all four fields. If the AI or
 > network fails, it returns a safe fallback instead of crashing.

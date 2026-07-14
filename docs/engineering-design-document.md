@@ -314,7 +314,7 @@ The system is deliberately small: a **core service** plus **thin interfaces**.
                                  │
    ┌─────────────────────────────────────────────────────────────────────┐
    │  RELIABILITY PIPELINE                                                 │
-   │  1 input guard → 2 length cap → 3 LLM call (strict schema, temp 0,    │
+   │  1 input guard → 2 size check → 3 LLM call (strict schema, temp 0,    │
    │  seed) → 4 validate + retry → 5 derive team (code) → 6 build 4-field  │
    │  JSON.   Any failure → safe fallback.                                 │
    └─────────────────────────────────────────────────────────────────────┘
@@ -330,7 +330,7 @@ the "reusable service" requirement and makes the system easy to reason about.
 **Request lifecycle (walk-through for M4A3):**
 1. UI takes the ticket → calls `route_ticket()`.
 2. Input guard: empty/junk → safe fallback, *no* API call.
-3. Trim very long text.
+3. Size check: reject tickets over 8,000 tokens (never trimmed) — *no* API call.
 4. Send instructions + examples + ticket to the LLM with a strict schema.
 5. Validate the reply; retry once if bad.
 6. Look up the team from the category (in code).
@@ -539,7 +539,7 @@ rejecting junk, or the model routing to Other / Needs Review.
 |---|---|---|
 | Empty / whitespace / punctuation / emoji | Interface + guard | Rejected: "not a valid ticket" (no API call) |
 | Very short / vague ("broken") | Guard / AI | → Other / Needs Review |
-| Very long ticket | Code (length cap) | Trimmed, then classified |
+| Very long ticket | Code (token check) | Rejected if over 8,000 tokens (validated, not trimmed) |
 | Angry tone | Prompt + few-shot | Judged by impact, tone ignored |
 | Ambiguous (fits 2 categories) | Prompt + reasoning | Picks best, reason explains |
 | Prompt injection | Prompt guardrail + delimiters | Instruction ignored; real issue classified |
@@ -597,7 +597,7 @@ A clean mental model for the whole system:
 | Write the reasoning | **AI** | Needs natural language |
 | Decide the team | **Code** | Fixed rule, no judgment |
 | Reject empty/junk input | **Code** | Deterministic, reliable, free |
-| Trim long input | **Code** | Simple mechanical step |
+| Reject over-long input | **Code** | Token check (tiktoken + char fallback) |
 | Validate the output | **Code** | Must be certain, not "probably" |
 | Fallback on failure | **Code** | Must never itself fail |
 
@@ -729,8 +729,9 @@ labelled test set — listed in Future Improvements.
 
 - **Latency:** ~1–2 seconds per ticket (measured); the first call is slower
   (warm-up). Fine for interactive support.
-- **Cost control:** invalid input is rejected *before* the API call; long tickets
-  are trimmed; we use a small, cheap model (`gpt-4o-mini`) with a short prompt.
+- **Cost control:** invalid input and over-long tickets (>8,000 tokens) are
+  rejected *before* the API call; we use a small, cheap model (`gpt-4o-mini`) with
+  a short prompt.
 - **Few-shot cost:** examples are sent on every call, so we keep them to 5.
 - **Before/after evidence:** ~45s manual vs ~1–2s AI ≈ **~26× faster** over 20
   tickets (M4S7).

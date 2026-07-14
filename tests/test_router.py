@@ -7,7 +7,7 @@ contract — deterministically and for free.
 
 import pytest
 
-from ticket_router import cli, has_real_content, route_ticket
+from ticket_router import cli, has_real_content, route_ticket, within_size_limit
 from ticket_router import router as router_module
 from ticket_router.schema import ModelDecision
 from ticket_router.taxonomy import Category, Priority, Team, derive_team
@@ -33,6 +33,25 @@ def test_cli_rejects_invalid_input():
 
 def test_cli_usage_when_no_args():
     assert cli.main([]) == 1
+
+
+# --- size limit: reject over-long tickets (do not trim) ---
+
+def test_within_size_limit_accepts_normal_and_rejects_huge():
+    assert within_size_limit("a normal short support ticket about the SDK") is True
+    huge = "word " * 30000  # far over the 6000-token limit
+    assert within_size_limit(huge) is False
+
+
+def test_route_ticket_rejects_over_length_without_calling_model(monkeypatch):
+    def must_not_call(_ticket):
+        raise AssertionError("the model must not be called for over-length input")
+
+    monkeypatch.setattr(router_module, "_classify_with_llm", must_not_call)
+    result = route_ticket("word " * 30000)
+    assert result.category == Category.OTHER
+    assert result.assigned_team == Team.TRIAGE
+    assert len(result.reasoning) >= 10
 
 
 # --- team derivation (pure logic) ---

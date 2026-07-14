@@ -234,6 +234,23 @@ The full, consolidated design now lives in **`docs/design.md`**.
   and word-gibberish is caught by the model → Other / Needs Review, shown with a
   warning. Shared rule: `router.has_real_content()`.
 
+## D-018 · Long-ticket handling: reject over 8,000 tokens (no trim, no summarization)
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Decision:** measure ticket size in **tokens** (tiktoken; character-budget
+  fallback at ~4 chars/token if the tokenizer can't load). Tickets over **8,000
+  tokens** are rejected up front with a "please shorten" message and never reach
+  the model — no trimming, no summarization.
+- **Why 8,000:** far larger than any real ticket (~6,000 words), well inside
+  gpt-4o-mini's 128k window, and it bounds cost / latency / abuse.
+- **Why reject, not trim:** plain truncation can drop the real issue (often at the end).
+- **Why no summarization:** it adds an LLM call and does *not* reduce cost (the
+  extractor still reads the whole ticket) while adding a failure mode — a poor
+  trade for a case real tickets almost never hit. Considered and rejected after a
+  cost/benefit analysis.
+- **Where:** `router.within_size_limit()` (shared); enforced in `route_ticket`
+  and rejected up front by the web form and CLI.
+
 ---
 
 ## Open decisions

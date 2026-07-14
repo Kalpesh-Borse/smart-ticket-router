@@ -2,7 +2,7 @@
 
 The reliability pipeline (docs/design.md section 7), in order:
   1. input guard   -> empty / gibberish never reaches the model
-  2. length cap     -> very long tickets are trimmed
+  2. size check     -> tickets over the token limit are rejected (not trimmed)
   3. LLM call       -> Structured Outputs (strict schema), temperature 0 + seed
   4. validate+retry -> one retry on any failure
   5. derive team    -> deterministic, from the category
@@ -23,6 +23,11 @@ logger = logging.getLogger("ticket_router")
 # The OpenAI client is created lazily so importing this module never requires a key.
 _client = None
 
+# The tokenizer is loaded lazily and cached. If it can't load (e.g. offline), we
+# fall back to a character-based size estimate — see within_size_limit().
+_encoding = None
+_encoding_tried = False
+
 
 def _get_client():
     global _client
@@ -40,8 +45,13 @@ def route_ticket(text: str) -> RoutedTicket:
         logger.info("input_guard: ticket has no readable content -> fallback")
         return _fallback("The ticket has no readable content, so it needs human review at Low priority.")
 
-    # 2. Length cap — protect cost and token limits on very long tickets.
-    ticket = text.strip()[: config.MAX_TICKET_CHARS]
+    # 2. Size check — reject (do not trim) tickets over the token limit.
+    ticket = text.strip()
+    if not within_size_limit(ticket):
+        logger.info("input_guard: ticket exceeds the size limit -> fallback")
+        return _fallback(
+            f"The ticket is too long (over {config.MAX_TICKET_TOKENS} tokens); please shorten it and resubmit."
+        )
 
     # 3-4. Classify with one retry.
     decision = _classify_with_retry(ticket)
@@ -73,6 +83,43 @@ def has_real_content(text: str) -> bool:
         return False
     # reject punctuation / emoji / whitespace-only input
     return any(ch.isalnum() for ch in stripped)
+
+
+def _count_tokens(text: str) -> int | None:
+    """Count tokens with tiktoken, or return None if the tokenizer is unavailable."""
+    global _encoding, _encoding_tried
+    if not _encoding_tried:
+        _encoding_tried = True
+        try:
+            import tiktoken
+
+            try:
+                _encoding = tiktoken.encoding_for_model(config.MODEL)
+            except Exception:  # noqa: BLE001 - unknown model name -> use a default
+                _encoding = tiktoken.get_encoding("o200k_base")
+        except Exception:  # noqa: BLE001 - tiktoken missing or can't download vocab
+            _encoding = None
+    if _encoding is None:
+        return None
+    try:
+        return len(_encoding.encode(text))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def within_size_limit(text: str) -> bool:
+    """True if the ticket is within the size limit.
+
+    Measures **tokens** (what the model actually consumes) via tiktoken, because
+    tokens are the model's real constraint (cost + context window). If the
+    tokenizer can't load, it falls back to a **character budget** (~4 chars per
+    token). Public so the web form and CLI can reject oversized input up front.
+    """
+    text = (text or "").strip()
+    tokens = _count_tokens(text)
+    if tokens is not None:
+        return tokens <= config.MAX_TICKET_TOKENS
+    return len(text) <= config.MAX_TICKET_CHARS_FALLBACK
 
 
 def _classify_with_retry(ticket: str) -> ModelDecision | None:

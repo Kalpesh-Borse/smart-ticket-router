@@ -116,7 +116,9 @@ Processing pipeline (concept, not code):
    only / below minimum length → return a fallback result
    (`Other / Needs Review`, `Low`, `Triage / Escalation`, reasoning explains) —
    **no API call**.
-2. **Length cap:** extremely long tickets are truncated/summarized before sending.
+2. **Size check:** tickets over 8,000 tokens are rejected with a "please shorten"
+   message — never trimmed or summarized. Token count uses tiktoken, with a
+   character-budget fallback (~4 chars/token) if the tokenizer can't load.
 3. **LLM call:** OpenAI **Structured Outputs (strict)** for the 3 model fields,
    `temperature = 0` + fixed `seed` for consistency.
 4. **Validate** (Pydantic): enums + required. If invalid → **retry once** → if
