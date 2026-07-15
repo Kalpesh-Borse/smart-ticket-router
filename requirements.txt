@@ -5,3 +5,8 @@ python-dotenv>=1.0
 tiktoken>=0.7
 pypdf>=4.0
 pytest>=8.0
+
+# API server (thin HTTP layer for the Next.js frontend)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
