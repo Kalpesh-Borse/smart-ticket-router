@@ -48,9 +48,25 @@ input guard → size handling (cleanup → extract → or reject) → LLM (stric
 Anything unexpected — empty input, a bad API key, a network error — returns a safe
 "Needs Review" fallback instead of crashing.
 
+## Architecture
+
+The routing logic is a reusable Python package (`ticket_router/`). Two things sit
+on top of it, and neither changes the logic:
+
+- **`api_server.py`** — a thin **FastAPI** HTTP layer that exposes the router over
+  the web. This is what the web dashboard talks to.
+- **Two interfaces** — a **Next.js dashboard** (`frontend/`, the primary UI) and a
+  **Streamlit app** (`app.py`, a quick single-file alternative).
+
+```
+Browser (Next.js)  ── HTTP ──►  FastAPI (api_server.py)  ── calls ──►  route_ticket()   [core]
+Streamlit / CLI    ───────────────────────  call route_ticket() directly  ─────────────►
+```
+
 ## Setup
 
-**Prerequisites:** Python 3.10+ and an OpenAI API key.
+**Prerequisites:** Python 3.10+ and an OpenAI API key (plus Node.js 18+ if you
+want to run the Next.js dashboard).
 
 ```bash
 # 1. clone, then from the project root:
@@ -67,20 +83,40 @@ That's it. Your key lives in `.env`, which is git-ignored — it never gets comm
 
 ## Usage
 
-**Web form (recommended for the demo):**
+### Web dashboard (Next.js — recommended)
+
+This runs as **two services**.
+
+**Terminal 1 — the API** (from the project root):
+```bash
+source .venv/bin/activate
+uvicorn api_server:app --reload --port 8000
+```
+
+**Terminal 2 — the frontend** (from the `frontend/` folder; needs Node 18+):
+```bash
+cp .env.local.example .env.local     # points at http://localhost:8000
+npm install
+npm run dev                          # open http://localhost:3000
+```
+
+The dashboard has a ticket form, a sample-ticket picker, document upload, an
+animated result card with a raw-JSON view, and a **Benchmark** page (manual-vs-AI
+timing over all samples). Dark mode included.
+
+### Streamlit UI (quick alternative)
 ```bash
 streamlit run app.py
 ```
-Paste a ticket — or **attach a document** (txt/log/md/csv/pdf) — click **Route
-ticket**, and see the result plus the raw JSON. The sidebar loads sample tickets;
-the expander runs all 20 with a before/after time comparison.
+Paste a ticket or attach a document; the sidebar loads samples and the expander
+runs the before/after benchmark.
 
-**Command line:**
+### Command line
 ```bash
 python -m ticket_router.cli "Ingestion is returning 502s and our app is down"
 ```
 
-**Use it in your own code:**
+### Use it in your own code
 ```python
 from ticket_router import route_ticket
 
@@ -88,7 +124,7 @@ result = route_ticket("How do I set a custom base_url in the Python SDK?")
 print(result.to_output_dict())
 ```
 
-**Run all 20 samples + before/after timing:**
+### Run all 20 samples + before/after timing
 ```bash
 python scripts/run_samples.py
 ```
@@ -105,18 +141,21 @@ the reasoning length cap.
 ## Project structure
 
 ```
-ticket_router/
+ticket_router/    # the reusable routing engine (the core — unchanged by the UI)
   taxonomy.py   # categories, priorities, teams, and the category→team rule
   schema.py     # the LLM output model + the 4-field output contract
-  prompts.py    # system prompt + few-shot examples
+  prompts.py    # system prompt + few-shot + extraction template
   config.py     # env-based config (.env), temperature 0 + seed
-  router.py     # the service: guard → LLM → validate → derive team → assemble
+  router.py     # the service: guard → cleanup → LLM → validate → derive team
+  preprocess.py # regex cleanup + document (PDF/text) parsing
   cli.py        # command-line interface
   samples.py    # 20 sample tickets (incl. edge cases)
-app.py          # Streamlit web form
+api_server.py     # FastAPI HTTP layer (what the Next.js dashboard calls)
+app.py            # Streamlit web form (quick alternative UI)
+frontend/         # Next.js + TypeScript + Tailwind dashboard
 scripts/run_samples.py   # batch run + before/after timing
-tests/          # tests that run without an API key
-docs/           # design spec, decision log, and knowledge base
+tests/            # tests that run without an API key
+docs/             # design spec, decision log, EDD, knowledge base
 ```
 
 ## Edge cases handled
@@ -149,6 +188,6 @@ over 20 tickets.
 
 - [`docs/engineering-design-document.md`](docs/engineering-design-document.md) — the full engineering story: every decision, alternative, trade-off, risk, and mentor Q&A.
 - [`docs/design.md`](docs/design.md) — the short, current design spec.
-- [`docs/decisions.md`](docs/decisions.md) — the decision log (D-001…D-017).
+- [`docs/decisions.md`](docs/decisions.md) — the decision log (D-001…D-020).
 - [`docs/mentor-qa.md`](docs/mentor-qa.md) — quick mentor Q&A cheat-sheet.
 - [`docs/knowledge-base/memsy-research.md`](docs/knowledge-base/memsy-research.md) — the Memsy research used as reference.
