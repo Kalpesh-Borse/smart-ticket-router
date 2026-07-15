@@ -9,6 +9,7 @@ import pytest
 
 from ticket_router import cli, has_real_content, route_ticket, within_size_limit
 from ticket_router import router as router_module
+from ticket_router.preprocess import clean_text
 from ticket_router.schema import ModelDecision
 from ticket_router.taxonomy import Category, Priority, Team, derive_team
 
@@ -44,14 +45,32 @@ def test_within_size_limit_accepts_normal_and_rejects_huge():
 
 
 def test_route_ticket_rejects_over_length_without_calling_model(monkeypatch):
-    def must_not_call(_ticket):
-        raise AssertionError("the model must not be called for over-length input")
+    def must_not_call(_text):
+        raise AssertionError("no model call is allowed for over-length input")
 
+    # guard BOTH model calls so an over-length test can never hit the real API
     monkeypatch.setattr(router_module, "_classify_with_llm", must_not_call)
-    result = route_ticket("word " * 30000)
-    assert result.category == Category.OTHER
+    monkeypatch.setattr(router_module, "_extract_with_llm", must_not_call)
+    result = route_ticket("word " * 40000)  # ~40k tokens, clearly over the 30k ceiling
+    assert result.category == Category.INSUFFICIENT  # too long -> bounce back to user
     assert result.assigned_team == Team.TRIAGE
     assert len(result.reasoning) >= 10
+
+
+def test_clean_text_removes_noise_keeps_signal():
+    raw = (
+        "Our app crashed. Here are the logs:\n"
+        "[2024-11-15T04:21:00Z] INFO starting up worker\n"
+        "[2024-11-15T04:21:01Z] DEBUG retrying connection\n"
+        "[2024-11-15T04:21:01Z] DEBUG retrying connection\n"
+        "[2024-11-15T04:21:02Z] ERROR httpx.PoolTimeout: pool timeout on client.search()\n"
+    )
+    cleaned = clean_text(raw)
+    assert "Our app crashed" in cleaned                     # human lead kept
+    assert "httpx.PoolTimeout" in cleaned                    # signal kept
+    assert "2024-11-15T04:21:00" not in cleaned              # timestamp removed
+    assert cleaned.count("DEBUG retrying connection") == 1   # consecutive duplicate collapsed
+    assert len(cleaned) < len(raw)                           # overall shrink
 
 
 # --- team derivation (pure logic) ---
@@ -69,12 +88,17 @@ def test_derive_team_performance_depends_on_severity():
     assert derive_team(Category.PERFORMANCE_AVAILABILITY, Priority.LOW) == Team.MEMORY_DATA_ENGINEERING
 
 
+def test_catch_all_categories_go_to_triage():
+    assert derive_team(Category.OTHER, Priority.LOW) == Team.TRIAGE
+    assert derive_team(Category.INSUFFICIENT, Priority.LOW) == Team.TRIAGE
+
+
 # --- input guard: no real content never reaches the model ---
 
 @pytest.mark.parametrize("bad", ["", "   ", "\n\t", "!!!", "🙂🙂", "..", "a"])
 def test_input_guard_returns_safe_fallback(bad):
     result = route_ticket(bad)
-    assert result.category == Category.OTHER
+    assert result.category == Category.INSUFFICIENT  # no content -> bounce back to user
     assert result.priority == Priority.LOW
     assert result.assigned_team == Team.TRIAGE
     assert len(result.reasoning) >= 10

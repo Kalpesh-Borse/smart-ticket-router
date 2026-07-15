@@ -1,8 +1,9 @@
 """The core service: turn a raw ticket into a validated, 4-field decision.
 
 The reliability pipeline (docs/design.md section 7), in order:
-  1. input guard   -> empty / gibberish never reaches the model
-  2. size check     -> tickets over the token limit are rejected (not trimmed)
+  1. input guard   -> empty / off-topic / gibberish handled before/without the model
+  2. size handling -> small: classify directly; large: regex cleanup; still large:
+                      structured extraction; huge: reject (never trimmed)
   3. LLM call       -> Structured Outputs (strict schema), temperature 0 + seed
   4. validate+retry -> one retry on any failure
   5. derive team    -> deterministic, from the category
@@ -14,8 +15,9 @@ import logging
 import time
 
 from . import config
-from .prompts import build_messages
-from .schema import ModelDecision, RoutedTicket
+from .preprocess import clean_text
+from .prompts import build_extraction_messages, build_messages
+from .schema import ModelDecision, RoutedTicket, TicketDigest
 from .taxonomy import Category, Priority, Team, derive_team
 
 logger = logging.getLogger("ticket_router")
@@ -40,23 +42,47 @@ def _get_client():
 
 def route_ticket(text: str) -> RoutedTicket:
     """Classify one support ticket. Always returns a valid RoutedTicket."""
-    # 1. Input guard — handle "no real content" before spending a model call.
+    # 1. Input guard — no readable content at all -> bounce back to the user.
     if not has_real_content(text):
-        logger.info("input_guard: ticket has no readable content -> fallback")
-        return _fallback("The ticket has no readable content, so it needs human review at Low priority.")
-
-    # 2. Size check — reject (do not trim) tickets over the token limit.
-    ticket = text.strip()
-    if not within_size_limit(ticket):
-        logger.info("input_guard: ticket exceeds the size limit -> fallback")
+        logger.info("input_guard: no readable content -> insufficient")
         return _fallback(
-            f"The ticket is too long (over {config.MAX_TICKET_TOKENS} tokens); please shorten it and resubmit."
+            "The ticket has no readable content — please describe your actual Memsy issue.",
+            Category.INSUFFICIENT,
         )
 
-    # 3-4. Classify with one retry.
-    decision = _classify_with_retry(ticket)
+    ticket = text.strip()
+
+    # 2. Absolute abuse guard on raw size, before any processing.
+    if len(ticket) > config.MAX_RAW_CHARS:
+        logger.info("input_guard: raw input beyond abuse guard -> insufficient")
+        return _fallback(
+            "The ticket is extremely large — please shorten it to the key issue and resubmit.",
+            Category.INSUFFICIENT,
+        )
+
+    # 3. Size handling — decide what text we actually classify.
+    if within_size_limit(ticket):
+        to_classify = ticket                                  # small: classify directly
+    else:
+        cleaned = clean_text(ticket)                          # large: strip noise (cheap, no AI)
+        if within_size_limit(cleaned):
+            to_classify = cleaned                             # cleanup was enough
+        elif within_extraction_limit(cleaned):
+            digest = _extract_with_retry(cleaned)             # still large: extract key facts (one AI call)
+            if digest is None:
+                return _fallback("The classifier could not process this large ticket; it needs human review.")
+            to_classify = digest_to_text(digest)
+        else:
+            logger.info("size: over the extraction ceiling -> insufficient")
+            return _fallback(
+                f"The ticket is too long (over {config.MAX_EXTRACTION_TOKENS} tokens) — please shorten it to the key issue.",
+                Category.INSUFFICIENT,
+            )
+
+    # 4. Classify with one retry.
+    decision = _classify_with_retry(to_classify)
     if decision is None:
-        return _fallback("The classifier could not process this ticket, so it needs human review.")
+        return _fallback("The classifier could not process this ticket; it needs human review.")
 
     # 5. Derive the team in code (never trust the model for a deterministic value).
     team = derive_team(decision.category, decision.priority)
@@ -122,6 +148,15 @@ def within_size_limit(text: str) -> bool:
     return len(text) <= config.MAX_TICKET_CHARS_FALLBACK
 
 
+def within_extraction_limit(text: str) -> bool:
+    """True if the text is small enough to run through structured extraction in one call."""
+    text = (text or "").strip()
+    tokens = _count_tokens(text)
+    if tokens is not None:
+        return tokens <= config.MAX_EXTRACTION_TOKENS
+    return len(text) <= config.MAX_EXTRACTION_CHARS_FALLBACK
+
+
 def _classify_with_retry(ticket: str) -> ModelDecision | None:
     """Call the model, retrying once on any error. Returns None if all attempts fail."""
     for attempt in range(1, config.MAX_ATTEMPTS + 1):
@@ -154,6 +189,45 @@ def _classify_with_llm(ticket: str) -> ModelDecision:
     return message.parsed
 
 
+def _extract_with_retry(text: str) -> TicketDigest | None:
+    """Run structured extraction, retrying once on any error. None if all attempts fail."""
+    for attempt in range(1, config.MAX_ATTEMPTS + 1):
+        try:
+            return _extract_with_llm(text)
+        except Exception as exc:  # noqa: BLE001 - catch everything, then fall back
+            logger.warning("extract attempt %d failed: %s", attempt, exc)
+    return None
+
+
+def _extract_with_llm(text: str) -> TicketDigest:
+    """One extraction call: fill the TicketDigest template from long text."""
+    client = _get_client()
+    completion = client.chat.completions.parse(
+        model=config.MODEL,
+        messages=build_extraction_messages(text),
+        response_format=TicketDigest,
+        temperature=config.TEMPERATURE,
+        seed=config.SEED,
+    )
+    message = completion.choices[0].message
+    if message.refusal:
+        raise ValueError(f"model refused: {message.refusal}")
+    if message.parsed is None:
+        raise ValueError("model returned no parsed output")
+    return message.parsed
+
+
+def digest_to_text(digest: TicketDigest) -> str:
+    """Flatten the extracted digest into a short text block to classify."""
+    return (
+        f"Main problem: {digest.main_problem}\n"
+        f"Affected area: {digest.affected_area}\n"
+        f"Impact: {digest.impact}\n"
+        f"Security or data risk: {digest.security_or_data_risk}\n"
+        f"Key signals: {digest.key_signals}"
+    )
+
+
 def _clean_reasoning(text: str, max_len: int = 200) -> str:
     """Collapse whitespace and enforce the one-sentence length limit in code."""
     cleaned = " ".join((text or "").split())
@@ -164,10 +238,11 @@ def _clean_reasoning(text: str, max_len: int = 200) -> str:
     return cleaned
 
 
-def _fallback(reason: str) -> RoutedTicket:
-    """A safe, valid result for empty input or a model/API failure."""
+def _fallback(reason: str, category: Category = Category.OTHER) -> RoutedTicket:
+    """A safe, valid result. Category.OTHER = a real ticket needing human review;
+    Category.INSUFFICIENT = not a usable ticket, bounce back to the user."""
     return RoutedTicket(
-        category=Category.OTHER,
+        category=category,
         priority=Priority.LOW,
         assigned_team=Team.TRIAGE,
         reasoning=reason,

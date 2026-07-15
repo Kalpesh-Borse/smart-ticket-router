@@ -251,6 +251,39 @@ The full, consolidated design now lives in **`docs/design.md`**.
 - **Where:** `router.within_size_limit()` (shared); enforced in `route_ticket`
   and rejected up front by the web form and CLI.
 
+## D-019 · Tiered size handling + document upload (no chunking, no summarization)
+
+- **Date:** 2026-07-13 · **Status:** Accepted
+- **Decision:** handle large input in cheap→expensive tiers:
+  1. ≤ 8,000 tokens → classify directly.
+  2. larger → conservative regex cleanup (strip timestamps / IDs / duplicate lines);
+     if it now fits, classify. No extra AI call.
+  3. still larger, ≤ 30,000 tokens → structured extraction (`TicketDigest` template),
+     then classify the digest. One extra AI call.
+  4. over 30,000 tokens, or a raw-character abuse guard → reject ("please shorten").
+- **Document upload:** the web form accepts a file (txt/log/md/csv/pdf) alongside
+  text; PDFs are parsed with `pypdf`, others read as text.
+- **Why not chunking/RAG:** regex has no size limit (no need to chunk before it),
+  and the model's 128k context handles a single extraction call — so chunking is
+  only needed beyond the context window, which we reject instead. RAG is a Q&A tool
+  and risks missing a buried signal; for classification, reading everything is safer.
+- **Why not summarization by default:** it adds a call and does not reduce cost;
+  structured extraction is used only in tier 3, and the template preserves the
+  security/impact signals.
+
+## D-020 · Split the catch-all: Insufficient / Irrelevant vs Other / Needs Review
+
+- **Date:** 2026-07-13 · **Status:** Accepted (refines D-008)
+- **Decision:** two catch-all categories with **different actions**:
+  - **Insufficient / Irrelevant** — off-topic, only venting, gibberish, or no stated
+    problem → the interface **bounces it back to the user** asking for the real issue.
+  - **Other / Needs Review** — a genuine Memsy issue that fits no category →
+    **routed to a human** (Triage) to review.
+- **Why:** these need opposite actions (return to sender vs. give to an agent), so
+  they deserve distinct category values. Both still map to the Triage team; the
+  category is what drives the interface message.
+- **Category count is now 10** (8 problem-type + these 2 catch-alls).
+
 ---
 
 ## Open decisions

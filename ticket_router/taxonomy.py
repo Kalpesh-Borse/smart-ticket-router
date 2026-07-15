@@ -25,7 +25,8 @@ class Category(str, Enum):
     BILLING_ACCOUNT = "Billing & Account"
     DOCUMENTATION = "Documentation"
     FEATURE_REQUEST = "Feature Request"
-    OTHER = "Other / Needs Review"
+    OTHER = "Other / Needs Review"          # a real Memsy issue that fits no category → human review
+    INSUFFICIENT = "Insufficient / Irrelevant"  # off-topic / vague / not a real ticket → bounce to user
 
 
 class Priority(str, Enum):
@@ -59,6 +60,7 @@ BASELINE_PRIORITY = {
     Category.DOCUMENTATION: Priority.LOW,
     Category.FEATURE_REQUEST: Priority.LOW,
     Category.OTHER: Priority.LOW,
+    Category.INSUFFICIENT: Priority.LOW,
 }
 
 # Straightforward category -> team mapping. Performance & Availability is the one
@@ -72,6 +74,7 @@ _CATEGORY_TO_TEAM = {
     Category.SECURITY_PRIVACY: Team.CORE_INFRASTRUCTURE,
     Category.BILLING_ACCOUNT: Team.BILLING_ACCOUNTS,
     Category.OTHER: Team.TRIAGE,
+    Category.INSUFFICIENT: Team.TRIAGE,
 }
 
 

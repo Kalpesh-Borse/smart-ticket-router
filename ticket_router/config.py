@@ -24,9 +24,18 @@ TEMPERATURE = 0.0
 SEED = 42
 
 # Input guards (handled before the model is called).
-MIN_TICKET_CHARS = 3               # below this = treat as "no real content"
-MAX_TICKET_TOKENS = 8000           # tickets over this many tokens are rejected (not trimmed)
-MAX_TICKET_CHARS_FALLBACK = 32000  # used only if the tokenizer can't load (~4 chars/token)
+MIN_TICKET_CHARS = 3                    # below this = treat as "no real content"
+MAX_RAW_CHARS = 400000                  # absolute abuse guard on raw input (before any processing)
+
+# Tier 1 — classify directly at or below this many tokens (also the size we try
+# to shrink down to with regex cleanup).
+MAX_TICKET_TOKENS = 8000
+MAX_TICKET_CHARS_FALLBACK = 32000       # ~4 chars/token; used only if the tokenizer can't load
+
+# Tier 3 ceiling — structured extraction handles inputs up to this size; above it
+# we reject and ask the user to shorten.
+MAX_EXTRACTION_TOKENS = 30000
+MAX_EXTRACTION_CHARS_FALLBACK = 120000
 
 # How many times to try the model before falling back.
 MAX_ATTEMPTS = 2

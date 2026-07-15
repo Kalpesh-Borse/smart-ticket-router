@@ -63,7 +63,8 @@ which feature it touched. (A cross-tenant leak found during search is
 | Billing & Account | usage limits, plans, seats, account setup | it's about *money, plan, or account* |
 | Documentation | wrong/missing/outdated docs | product works; the *docs* are wrong |
 | Feature Request | asks for something that doesn't exist | nothing is broken — it's a request |
-| Other / Needs Review | empty, spam, gibberish, truly ambiguous | can't confidently classify → human |
+| Other / Needs Review | a real Memsy issue that fits no category above | clearly about Memsy, but no category matches → human review |
+| Insufficient / Irrelevant | off-topic, only venting, gibberish, no stated issue | not a usable ticket → bounce back to the user for clarification |
 
 ## 4. Priority (Option B — impact-first, 3 levels)
 
@@ -116,9 +117,16 @@ Processing pipeline (concept, not code):
    only / below minimum length → return a fallback result
    (`Other / Needs Review`, `Low`, `Triage / Escalation`, reasoning explains) —
    **no API call**.
-2. **Size check:** tickets over 8,000 tokens are rejected with a "please shorten"
-   message — never trimmed or summarized. Token count uses tiktoken, with a
-   character-budget fallback (~4 chars/token) if the tokenizer can't load.
+2. **Size handling (tiered, cheap → expensive):**
+   - **≤ 8,000 tokens** → classify directly.
+   - **larger** → regex cleanup (strip timestamps / IDs / duplicate lines, keep the
+     human text + signal lines); if it now fits, classify. No extra AI call.
+   - **still larger, up to 30,000 tokens** → structured extraction (the model fills
+     a `TicketDigest` template), then classify the digest. One extra AI call.
+   - **over 30,000 tokens**, or a raw-character abuse guard → reject: "please
+     shorten." Never trimmed.
+   Token count uses tiktoken with a character-budget fallback. A document can be
+   uploaded alongside the text and is parsed to text first (PDFs via pypdf).
 3. **LLM call:** OpenAI **Structured Outputs (strict)** for the 3 model fields,
    `temperature = 0` + fixed `seed` for consistency.
 4. **Validate** (Pydantic): enums + required. If invalid → **retry once** → if

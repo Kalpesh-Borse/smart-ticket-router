@@ -10,8 +10,7 @@ other tools (M4C3: a CLI fits a developer audience).
 import json
 import sys
 
-from . import config
-from .router import has_real_content, route_ticket, within_size_limit
+from .router import has_real_content, route_ticket
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -27,10 +26,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Invalid ticket: please provide a real support message with more detail.", file=sys.stderr)
         return 2
 
-    if not within_size_limit(text):
-        print(f"Ticket too long: exceeds the {config.MAX_TICKET_TOKENS}-token limit. Please shorten it.", file=sys.stderr)
-        return 2
-
+    # Size handling (cleanup / extraction / reject) happens inside route_ticket.
     result = route_ticket(text)
     print(json.dumps(result.to_output_dict(), indent=2, ensure_ascii=False))
     return 0

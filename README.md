@@ -23,9 +23,10 @@ in about a second, **what kind of problem it is, how urgent it is, and which tea
 owns it** — with a short reason you can audit. The output is structured JSON, so
 it can plug straight into an automated support workflow.
 
-- **9 categories** (problem-type based): Integration & SDK · Memory Extraction ·
+- **10 categories** (problem-type based): Integration & SDK · Memory Extraction ·
   Retrieval & Search Quality · Performance & Availability · Security & Privacy ·
-  Billing & Account · Documentation · Feature Request · Other / Needs Review.
+  Billing & Account · Documentation · Feature Request · Other / Needs Review ·
+  Insufficient / Irrelevant (off-topic / no real issue → bounced back to the user).
 - **3 priorities** (business impact only, never tone): High / Medium / Low.
 - **5 teams**: Developer Support · Memory & Data Engineering · Core Infrastructure
   · Billing & Accounts · Triage / Escalation.
@@ -40,7 +41,7 @@ JSON schema (enums for category/priority, no extra fields, nothing missing). The
 prompt focuses on the *decisions*, not the format. The full pipeline:
 
 ```
-input guard → size check (reject >8k tokens) → LLM (strict schema, temp 0 + seed)
+input guard → size handling (cleanup → extract → or reject) → LLM (strict schema, temp 0 + seed)
             → validate + retry once → derive team in code → 4-field JSON
 ```
 
@@ -70,9 +71,9 @@ That's it. Your key lives in `.env`, which is git-ignored — it never gets comm
 ```bash
 streamlit run app.py
 ```
-Paste a ticket, click **Route ticket**, and see the result plus the raw JSON.
-The sidebar loads sample tickets; the expander runs all 20 with a before/after
-time comparison.
+Paste a ticket — or **attach a document** (txt/log/md/csv/pdf) — click **Route
+ticket**, and see the result plus the raw JSON. The sidebar loads sample tickets;
+the expander runs all 20 with a before/after time comparison.
 
 **Command line:**
 ```bash
@@ -121,10 +122,11 @@ docs/           # design spec, decision log, and knowledge base
 ## Edge cases handled
 
 Empty / whitespace / punctuation-only / emoji-only (handled before any API call),
-very short or vague ("broken"), ambiguous tickets (reasoning explains the choice),
-angry tone (judged by impact, not emotion), prompt injection (ticket text is data,
-never instructions), pasted stack traces/logs, non-English, and very long tickets
-(capped before sending).
+off-topic or no-real-issue messages (bounced back to the user), very short or
+vague ("broken"), ambiguous tickets (reasoning explains the choice), angry tone
+(judged by impact, not emotion), prompt injection (ticket text is data, never
+instructions), pasted stack traces/logs, non-English, and very long tickets or
+uploaded documents (regex cleanup → structured extraction → rejected if truly huge).
 
 ## Before / after
 

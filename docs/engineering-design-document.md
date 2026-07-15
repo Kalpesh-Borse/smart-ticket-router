@@ -330,7 +330,7 @@ the "reusable service" requirement and makes the system easy to reason about.
 **Request lifecycle (walk-through for M4A3):**
 1. UI takes the ticket → calls `route_ticket()`.
 2. Input guard: empty/junk → safe fallback, *no* API call.
-3. Size check: reject tickets over 8,000 tokens (never trimmed) — *no* API call.
+3. Size handling: ≤8k tokens classify directly; larger → regex cleanup → (if still large) structured extraction; over 30k → reject. Never trimmed.
 4. Send instructions + examples + ticket to the LLM with a strict schema.
 5. Validate the reply; retry once if bad.
 6. Look up the team from the category (in code).
@@ -365,21 +365,26 @@ near-identical labels (bad for consistency).
 **What we kept separate:** Memory Extraction (write side) vs Retrieval (read side)
 — different subsystems your expert mentor thinks about differently.
 
-**Final set (8 + 1 safety net):** Integration & SDK · Memory Extraction ·
-Retrieval & Search Quality · Performance & Availability · Security & Privacy ·
-Billing & Account · Documentation · Feature Request · **Other / Needs Review**.
+**Final set (8 problem-type + 2 catch-alls = 10):** Integration & SDK · Memory
+Extraction · Retrieval & Search Quality · Performance & Availability · Security &
+Privacy · Billing & Account · Documentation · Feature Request · **Other / Needs
+Review** · **Insufficient / Irrelevant**.
 
-**Why "Other / Needs Review" exists:** because the output must be exactly 4 fields,
-we can't add an "I'm not sure" flag. So this category *is* the "not sure" signal —
-a real but unclassifiable ticket lands here and goes to a human.
+**Why two catch-alls:** because the output must be exactly 4 fields, we can't add
+an "I'm not sure" flag — so the catch-all *category* carries that meaning. We split
+it in two because they need opposite actions: **Insufficient / Irrelevant**
+(off-topic, venting, or no stated issue) is **bounced back to the user** for the
+real issue; **Other / Needs Review** (a genuine Memsy issue that fits no category)
+is **routed to a human**.
 
 **Alternatives rejected:** (a) keep all 13 → too much overlap, inconsistent; (b)
 use only the 4 coarse team buckets → too vague and makes `category` and
 `assigned_team` identical (redundant).
 
-> **Mentor Q:** "Why 8 categories and not more/fewer?" → "Fewer, cleaner,
-> problem-type categories are more consistent. I only merged the ones that
-> overlapped, and kept a catch-all for uncertainty."
+> **Mentor Q:** "Why these categories and not more/fewer?" → "Eight clean
+> problem-type categories are more consistent than the doc's overlapping 13. I
+> merged the ones that overlapped, plus two catch-alls — one that bounces
+> non-tickets back to the user, one that sends unusual real issues to a human."
 
 ---
 
@@ -538,12 +543,13 @@ rejecting junk, or the model routing to Other / Needs Review.
 | Edge case | Handled where | Behavior |
 |---|---|---|
 | Empty / whitespace / punctuation / emoji | Interface + guard | Rejected: "not a valid ticket" (no API call) |
-| Very short / vague ("broken") | Guard / AI | → Other / Needs Review |
-| Very long ticket | Code (token check) | Rejected if over 8,000 tokens (validated, not trimmed) |
+| Very short / vague ("broken") | Guard / AI | → Insufficient / Irrelevant (bounce to user) |
+| Off-topic ("capital of France?") | AI | → Insufficient / Irrelevant (bounce to user) |
+| Very long ticket / uploaded document | Code + AI | cleanup → extraction → reject if over 30,000 tokens (never trimmed) |
 | Angry tone | Prompt + few-shot | Judged by impact, tone ignored |
 | Ambiguous (fits 2 categories) | Prompt + reasoning | Picks best, reason explains |
 | Prompt injection | Prompt guardrail + delimiters | Instruction ignored; real issue classified |
-| Spam / gibberish words | AI | → Other / Needs Review (flagged in UI) |
+| Spam / gibberish words | AI | → Insufficient / Irrelevant (bounced back to user) |
 | Logs / stack traces / markdown / HTML | Prompt | Ignored as noise; core issue classified |
 | Multiple issues in one ticket | Prompt | Classify by highest-impact issue, one category |
 | Contradictory info | Prompt | Use the strongest objective signal |
@@ -729,8 +735,9 @@ labelled test set — listed in Future Improvements.
 
 - **Latency:** ~1–2 seconds per ticket (measured); the first call is slower
   (warm-up). Fine for interactive support.
-- **Cost control:** invalid input and over-long tickets (>8,000 tokens) are
-  rejected *before* the API call; we use a small, cheap model (`gpt-4o-mini`) with
+- **Cost control:** invalid input is rejected before the API call, and large
+  tickets are shrunk by free regex cleanup before any model call (only truly huge
+  ones, >30,000 tokens, are rejected); we use a small, cheap model (`gpt-4o-mini`) with
   a short prompt.
 - **Few-shot cost:** examples are sent on every call, so we keep them to 5.
 - **Before/after evidence:** ~45s manual vs ~1–2s AI ≈ **~26× faster** over 20

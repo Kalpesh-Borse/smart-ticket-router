@@ -3,4 +3,5 @@ pydantic>=2.5
 streamlit>=1.30
 python-dotenv>=1.0
 tiktoken>=0.7
+pypdf>=4.0
 pytest>=8.0

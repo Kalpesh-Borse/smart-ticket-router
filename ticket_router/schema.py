@@ -27,6 +27,22 @@ class ModelDecision(BaseModel):
     reasoning: str = Field(description="One short sentence justifying the category and priority.")
 
 
+class TicketDigest(BaseModel):
+    """A structured summary of a long ticket/document, produced before classifying.
+
+    Used in the extraction tier. The fields are chosen so the important
+    classification signals (impact, security) cannot be silently dropped.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    main_problem: str = Field(description="One line: what the user is reporting.")
+    affected_area: str = Field(description="Which part of the product (SDK, retrieval, security, billing, ...) or 'unclear'.")
+    impact: str = Field(description="Is the product down, degraded, or no functional impact? How many users? Any deadline?")
+    security_or_data_risk: str = Field(description="Any mention of data exposure, leak, PII, or access control — 'none' if absent.")
+    key_signals: str = Field(description="Error codes, symptoms, or specific messages that help classification.")
+
+
 class RoutedTicket(BaseModel):
     """The final, 4-field result returned to the caller — the output contract."""
 
